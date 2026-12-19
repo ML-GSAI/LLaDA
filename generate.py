@@ -122,6 +122,10 @@ def generate(model, prompt, attention_mask=None, steps=128, gen_length=128, bloc
     if attention_mask is not None:
         attention_mask = torch.cat([attention_mask, torch.ones((prompt.shape[0], gen_length), dtype=attention_mask.dtype, device=model.device)], dim=-1)
 
+    cfg_attention_mask = None
+    if cfg_scale > 0. and attention_mask is not None:
+        cfg_attention_mask = torch.cat([attention_mask, attention_mask], dim=0)
+
     prompt_index = (x != mask_id)
 
     assert gen_length % block_length == 0
@@ -149,9 +153,7 @@ def generate(model, prompt, attention_mask=None, steps=128, gen_length=128, bloc
                 un_x = x.clone()
                 un_x[prompt_index] = mask_id
                 x_ = torch.cat([x, un_x], dim=0)
-                if attention_mask is not None:
-                    attention_mask_ = torch.cat([attention_mask, attention_mask], dim=0)
-                logits = model(x_, attention_mask=attention_mask_).logits
+                logits = model(x_, attention_mask=cfg_attention_mask).logits
                 logits, un_logits = torch.chunk(logits, 2, dim=0)
                 logits = un_logits + (cfg_scale + 1) * (logits - un_logits)
             else:
